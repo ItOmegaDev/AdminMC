@@ -1,5 +1,5 @@
 name: AdminMC
-version: 3.1.0
+version: 3.1.1
 main: net.omegasmp.survivaladmin.AdminMC
 api-version: '1.21'
 author: Omega
@@ -35,10 +35,6 @@ commands:
     description: List online players (hides vanished players)
     usage: /list
     permission: survivaladmin.user
-  tp:
-    description: Teleport to player
-    usage: /tp <player>
-    permission: survivaladmin.staff
   gm:
     description: Change gamemode
     usage: /gm <0|1|2|3> [player]

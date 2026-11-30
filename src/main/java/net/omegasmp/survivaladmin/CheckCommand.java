@@ -20,28 +20,32 @@ public class CheckCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(plugin.getConfigManager().msg("only-players"));
-            return true;
-        }
-        if (!plugin.getRoleManager().hasPermission(player, "survivaladmin.check")) {
-            player.sendMessage(plugin.getConfigManager().msg("no-permission"));
-            return true;
+        boolean isConsole = !(sender instanceof Player);
+        if (!isConsole) {
+            Player p = (Player) sender;
+            if (!plugin.getRoleManager().hasPermission(p, "survivaladmin.check")) {
+                p.sendMessage(plugin.getConfigManager().msg("no-permission"));
+                return true;
+            }
         }
         if (args.length < 1) {
-            player.sendMessage(plugin.getConfigManager().msg("usage-check"));
+            sender.sendMessage(plugin.getConfigManager().msg("usage-check"));
             return true;
         }
         Player target = Bukkit.getPlayer(args[0]);
         if (target == null) {
-            player.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", args[0]));
+            sender.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", args[0]));
             return true;
         }
-        if (target.equals(player)) {
-            player.sendMessage(plugin.getConfigManager().msg("cannot-self"));
+        if (!isConsole && target.equals(sender)) {
+            ((Player) sender).sendMessage(plugin.getConfigManager().msg("cannot-self"));
             return true;
         }
-        plugin.getAntiCheatManager().startCheck(target, player);
+        Player checker = isConsole ? null : (Player) sender;
+        plugin.getAntiCheatManager().startCheck(target, checker);
+        if (isConsole) {
+            sender.sendMessage("[AdminMC] Check started for " + target.getName());
+        }
         return true;
     }
 

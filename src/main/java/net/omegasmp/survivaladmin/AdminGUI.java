@@ -345,18 +345,27 @@ public class AdminGUI {
                 "&7Перевірка модів та поведінки",
                 "&8Результат бачать лише staff");
         item(inv, act, 22, Material.OAK_SIGN, "&e&lПеревірка табличкою",
-                "info:Sign-check: " + status(isOn("anticheat.sign-check.enabled", true)),
+                "toggle:anticheat.sign-check.enabled",
                 "&7Виявляє моди через",
                 "&7редактор таблички",
                 "&8Статус: " + onOff(isOn("anticheat.sign-check.enabled", true)));
+        item(inv, act, 23, Material.FEATHER, "&e&lШвидкий режим",
+                "toggle:anticheat.sign-check.fast-mode",
+                "&7Тільки поведінка + канали",
+                "&7(без таблички)",
+                "&8Статус: " + onOff(isOn("anticheat.sign-check.fast-mode", true)));
         item(inv, act, 24, Material.CLOCK, "&e&lАвтоперевірка при вході",
-                "info:Auto-check-on-join: " + status(isOn("anticheat.auto-check-on-join.enabled", true)),
+                "toggle:anticheat.auto-check-on-join.enabled",
                 "&7Перевірка поведінки",
                 "&7після входу гравця",
                 "&8Статус: " + onOff(isOn("anticheat.auto-check-on-join.enabled", true)));
+        item(inv, act, 25, Material.ENDER_PEARL, "&e&lДетекція каналів",
+                "toggle:anticheat.channel-check.enabled",
+                "&7Fabric/Forge/mod канали",
+                "&8Статус: " + onOff(isOn("anticheat.channel-check.enabled", true)));
 
         item(inv, act, 30, Material.SPYGLASS, "&d&lДетекція альтів",
-                "info:Alt-detection: " + status(isOn("anticheat.alt-detection.enabled", true)),
+                "toggle:anticheat.alt-detection.enabled",
                 "&7Повідомляє staff про",
                 "&7кілька акаунтів з однієї IP",
                 "&8Статус: " + onOff(isOn("anticheat.alt-detection.enabled", true)));

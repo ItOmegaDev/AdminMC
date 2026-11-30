@@ -153,6 +153,7 @@ public class AntiCheatManager {
      */
     public List<String> channelFindings(Player target) {
         List<String> out = new ArrayList<>();
+        if (!plugin.getConfigManager().getBool("anticheat.channel-check.enabled", true)) return out;
         Set<String> registered = getChannels(target.getUniqueId());
         if (registered.isEmpty()) return out;
 
@@ -205,7 +206,7 @@ public class AntiCheatManager {
             session.behaviorFindings.addAll(runBehaviorChecks(target));
             session.behaviorFindings.addAll(channelFindings(target));
 
-            boolean fastMode = plugin.getConfigManager().getBool("anticheat.sign-check.fast-mode", false);
+            boolean fastMode = plugin.getConfigManager().getBool("anticheat.sign-check.fast-mode", true);
             boolean channelsFlagged = !channelFindings(target).isEmpty();
             if (fastMode || (channelsFlagged && plugin.getConfigManager().getBool("anticheat.sign-check.skip-if-flagged", true))) {
                 finish(session);

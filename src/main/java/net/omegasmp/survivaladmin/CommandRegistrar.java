@@ -41,7 +41,7 @@ public class CommandRegistrar {
         register("sudo", new SudoCommand(plugin));
 
         // Admin commands (staff+)
-        String[] adminCommands = {"tp", "gm", "gamemode", "time", "weather", "invsee", "inv", "endersee",
+        String[] adminCommands = {"gm", "gamemode", "time", "weather", "invsee", "inv", "endersee",
                 "getoff", "invis", "vanish", "kick", "mute", "tempmute", "unmute", "freeze", "unfreeze",
                 "clearchat", "cc", "broadcast", "bc", "warn", "clearentities", "tps", "announce"};
         for (String cmd : adminCommands) {

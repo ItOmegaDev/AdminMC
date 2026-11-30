@@ -120,7 +120,7 @@ public final class AdminMC extends JavaPlugin {
             if (vanishManager != null) vanishManager.tick();
         }, 40L, 40L);
 
-        getLogger().info("AdminMC v3.1.0 enabled - Made by Omega (@ItOmega)");
+        getLogger().info("AdminMC v3.1.1 enabled - Made by Omega (@ItOmega)");
     }
 
     @Override
@@ -203,6 +203,14 @@ public final class AdminMC extends JavaPlugin {
             String cmd = action.substring(5);
             player.closeInventory();
             Bukkit.dispatchCommand(player, cmd);
+            return;
+        }
+        if (action.startsWith("toggle:")) {
+            String path = action.substring(7);
+            boolean current = config.getBool(path, false);
+            config.setBool(path, !current);
+            player.sendMessage("§a" + path + " -> " + (!current));
+            adminGUI.openAnticheat(player);
             return;
         }
         if (action.startsWith("info:")) {

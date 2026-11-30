@@ -66,6 +66,11 @@ public class Config {
         return config.getBoolean(path, def);
     }
 
+    public void setBool(String path, boolean value) {
+        config.set(path, value);
+        save();
+    }
+
     public double getDouble(String path, double def) {
         return config.getDouble(path, def);
     }
