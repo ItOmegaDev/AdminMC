@@ -120,7 +120,7 @@ public final class AdminMC extends JavaPlugin {
             if (vanishManager != null) vanishManager.tick();
         }, 40L, 40L);
 
-        getLogger().info("AdminMC v3.1.1 enabled - Made by Omega (@ItOmega)");
+        getLogger().info("AdminMC v3.1.2 enabled - Made by Omega (@ItOmega)");
     }
 
     @Override
@@ -149,6 +149,31 @@ public final class AdminMC extends JavaPlugin {
     public WorldEventManager getWorldEventManager() { return worldEventManager; }
     public QuestManager getQuestManager() { return questManager; }
 
+    /**
+     * Resolve an online player by name, including Floodgate/Bedrock names
+     * (which are stored with a leading dot, e.g. ".Steve").
+     */
+    public Player resolvePlayer(String name) {
+        if (name == null || name.isBlank()) return null;
+        Player p = Bukkit.getPlayerExact(name);
+        if (p != null) return p;
+        // try bedrock dot-prefix
+        if (!name.startsWith(".")) {
+            p = Bukkit.getPlayerExact("." + name);
+            if (p != null) return p;
+        } else {
+            p = Bukkit.getPlayerExact(name.substring(1));
+            if (p != null) return p;
+        }
+        // case-insensitive fallback
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.getName().equalsIgnoreCase(name)) return online;
+            if (online.getName().equalsIgnoreCase("." + name)) return online;
+            if (name.startsWith(".") && online.getName().equalsIgnoreCase(name.substring(1))) return online;
+        }
+        return null;
+    }
+
     private void handleGuiAction(Player player, String action) {
         if (action.equals("close")) {
             player.closeInventory();
@@ -166,6 +191,7 @@ public final class AdminMC extends JavaPlugin {
                 case "chat" -> adminGUI.openChat(player);
                 case "server" -> adminGUI.openServer(player);
                 case "roles" -> adminGUI.openRoles(player);
+                case "sudo" -> adminGUI.openSudoPlayers(player);
             }
             return;
         }
@@ -211,6 +237,32 @@ public final class AdminMC extends JavaPlugin {
             config.setBool(path, !current);
             player.sendMessage("§a" + path + " -> " + (!current));
             adminGUI.openAnticheat(player);
+            return;
+        }
+        if (action.startsWith("sudoplayer:")) {
+            String target = action.substring(11);
+            adminGUI.openSudoCommands(player, target);
+            return;
+        }
+        if (action.startsWith("sudocmd:")) {
+            String rest = action.substring(8);
+            int idx = rest.indexOf(':');
+            if (idx < 0) return;
+            String target = rest.substring(0, idx);
+            String cmd = rest.substring(idx + 1);
+            Player t = resolvePlayer(target);
+            if (t == null) {
+                player.sendMessage(getConfigManager().msg("player-not-found").replace("{player}", target));
+                return;
+            }
+            player.closeInventory();
+            try {
+                Bukkit.dispatchCommand(t, cmd);
+                player.sendMessage(getConfigManager().msg("sudo-success")
+                        .replace("{player}", t.getName()).replace("{command}", cmd));
+            } catch (Exception e) {
+                player.sendMessage("§cError: " + e.getMessage());
+            }
             return;
         }
         if (action.startsWith("info:")) {

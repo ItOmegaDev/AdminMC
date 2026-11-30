@@ -4,9 +4,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-public class RoleCommand implements CommandExecutor, org.bukkit.command.TabCompleter {
+import java.util.ArrayList;
+import java.util.List;
+
+public class RoleCommand implements CommandExecutor, TabCompleter {
 
     private final AdminMC plugin;
     private final String action;
@@ -23,7 +27,6 @@ public class RoleCommand implements CommandExecutor, org.bukkit.command.TabCompl
             return true;
         }
 
-        // Only owner can manage roles
         if (!plugin.getRoleManager().isOwner(player)) {
             player.sendMessage(plugin.getConfigManager().msg("no-permission"));
             return true;
@@ -34,36 +37,33 @@ public class RoleCommand implements CommandExecutor, org.bukkit.command.TabCompl
             return true;
         }
 
-        String targetName = args[0];
-        Player target = Bukkit.getPlayer(targetName);
+        Player target = plugin.resolvePlayer(args[0]);
         if (target == null) {
-            player.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", targetName));
+            player.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", args[0]));
             return true;
         }
 
-        String targetLower = target.getName().toLowerCase();
-
         switch (action) {
             case "staff" -> {
-                plugin.getRoleManager().setRole(targetLower, "staff");
+                plugin.getRoleManager().setRole(target, "staff");
                 player.sendMessage(plugin.getConfigManager().msg("role-given")
                         .replace("{player}", target.getName()).replace("{role}", "staff"));
                 target.sendMessage(plugin.getConfigManager().msg("role-staff-given"));
             }
             case "unstaff" -> {
-                plugin.getRoleManager().setRole(targetLower, "user");
+                plugin.getRoleManager().setRole(target, "user");
                 player.sendMessage(plugin.getConfigManager().msg("role-removed")
                         .replace("{player}", target.getName()).replace("{role}", "staff"));
                 target.sendMessage(plugin.getConfigManager().msg("role-staff-removed"));
             }
             case "owner" -> {
-                plugin.getRoleManager().setRole(targetLower, "owner");
+                plugin.getRoleManager().setRole(target, "owner");
                 player.sendMessage(plugin.getConfigManager().msg("role-given")
                         .replace("{player}", target.getName()).replace("{role}", "owner"));
                 target.sendMessage(plugin.getConfigManager().msg("role-owner-given"));
             }
             case "unowner" -> {
-                plugin.getRoleManager().setRole(targetLower, "user");
+                plugin.getRoleManager().setRole(target, "user");
                 player.sendMessage(plugin.getConfigManager().msg("role-removed")
                         .replace("{player}", target.getName()).replace("{role}", "owner"));
                 target.sendMessage(plugin.getConfigManager().msg("role-owner-removed"));
@@ -73,15 +73,28 @@ public class RoleCommand implements CommandExecutor, org.bukkit.command.TabCompl
     }
 
     @Override
-    public java.util.List<String> onTabComplete(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String alias, String[] args) {
-        if (args.length == 1) {
-            String prefix = args[0].toLowerCase();
-            java.util.List<String> out = new java.util.ArrayList<>();
-            for (org.bukkit.entity.Player p : org.bukkit.Bukkit.getOnlinePlayers()) {
-                if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
-            }
-            return out;
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length != 1) return out;
+        String prefix = args[0].toLowerCase();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            String role = plugin.getRoleManager().getRole(p);
+            boolean match = switch (action) {
+                case "staff", "owner" -> !"owner".equals(role) && !"staff".equals(role) == ("staff".equals(action) ? false : true);
+                // staff: show non-staff; owner: show non-owners
+                case "unstaff" -> "staff".equals(role);
+                case "unowner" -> "owner".equals(role);
+                default -> true;
+            };
+            // simplify: for grant commands show players who don't already have that role
+            if (action.equals("staff") && "staff".equals(role)) match = false;
+            if (action.equals("staff") && "owner".equals(role)) match = false;
+            if (action.equals("owner") && "owner".equals(role)) match = false;
+            if (action.equals("unstaff") && !"staff".equals(role)) match = false;
+            if (action.equals("unowner") && !"owner".equals(role)) match = false;
+            if (!match) continue;
+            if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
         }
-        return java.util.Collections.emptyList();
+        return out;
     }
 }

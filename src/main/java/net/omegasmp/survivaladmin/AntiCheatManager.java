@@ -184,6 +184,19 @@ public class AntiCheatManager {
         );
     }
 
+    /** Bedrock players (Floodgate) usually have a leading dot and a geyser/floodgate brand. */
+    public boolean isBedrock(Player p) {
+        if (p == null) return false;
+        String name = p.getName();
+        if (name != null && name.startsWith(".")) return true;
+        String brand = p.getClientBrandName();
+        if (brand != null) {
+            String b = brand.toLowerCase(Locale.ROOT);
+            if (b.contains("geyser") || b.contains("floodgate") || b.contains("bedrock")) return true;
+        }
+        return false;
+    }
+
     // ---- checks ----
 
     public void startCheck(Player target, Player checker) {
@@ -208,7 +221,12 @@ public class AntiCheatManager {
 
             boolean fastMode = plugin.getConfigManager().getBool("anticheat.sign-check.fast-mode", true);
             boolean channelsFlagged = !channelFindings(target).isEmpty();
-            if (fastMode || (channelsFlagged && plugin.getConfigManager().getBool("anticheat.sign-check.skip-if-flagged", true))) {
+            boolean bedrock = isBedrock(target);
+            if (bedrock) {
+                session.behaviorFindings.add("Bedrock player (sign check skipped)");
+            }
+            if (fastMode || bedrock
+                    || (channelsFlagged && plugin.getConfigManager().getBool("anticheat.sign-check.skip-if-flagged", true))) {
                 finish(session);
                 return;
             }

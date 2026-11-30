@@ -32,7 +32,7 @@ public class SudoCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(plugin.getConfigManager().msg("usage-sudo"));
             return true;
         }
-        Player target = Bukkit.getPlayer(args[0]);
+        Player target = plugin.resolvePlayer(args[0]);
         if (target == null) {
             player.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", args[0]));
             return true;
@@ -43,9 +43,17 @@ public class SudoCommand implements CommandExecutor, TabCompleter {
             sb.append(args[i]);
         }
         String cmd = sb.toString();
-        Bukkit.dispatchCommand(target, cmd);
-        player.sendMessage(plugin.getConfigManager().msg("sudo-success")
-                .replace("{player}", target.getName()).replace("{command}", cmd));
+        try {
+            boolean ok = Bukkit.dispatchCommand(target, cmd);
+            player.sendMessage(plugin.getConfigManager().msg("sudo-success")
+                    .replace("{player}", target.getName()).replace("{command}", cmd));
+            if (!ok) {
+                player.sendMessage("§cCommand returned false (maybe unknown command).");
+            }
+        } catch (Exception e) {
+            player.sendMessage("§cError running command: " + e.getMessage());
+            plugin.getLogger().warning("sudo error: " + e);
+        }
         return true;
     }
 

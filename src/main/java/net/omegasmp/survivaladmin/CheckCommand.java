@@ -32,7 +32,7 @@ public class CheckCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(plugin.getConfigManager().msg("usage-check"));
             return true;
         }
-        Player target = Bukkit.getPlayer(args[0]);
+        Player target = plugin.resolvePlayer(args[0]);
         if (target == null) {
             sender.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", args[0]));
             return true;

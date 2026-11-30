@@ -171,8 +171,8 @@ public class AdminGUI {
                 "&7Увімкнути або вимкнути невидимість",
                 "&7та приховування зі списків",
                 "&8Статус: " + onOff(plugin.getVanishManager().isVanished(p)));
-        item(inv, act, 32, Material.COMMAND_BLOCK, "&4&lSudo", "cmd:usage-sudo",
-                "&7Виконати команду від імені гравця", "&8/sudo <гравець> <команда>");
+        item(inv, act, 32, Material.COMMAND_BLOCK, "&4&lSudo", "open:sudo",
+                "&7Виконати команду від імені гравця", "&7Крок 1: обрати гравця");
         item(inv, act, 33, Material.PLAYER_HEAD, "&e&lГравці", "open:players",
                 "&7Відкрити список гравців");
 
@@ -282,6 +282,81 @@ public class AdminGUI {
 
         footer(p, inv, act, "main");
         show(p, "players", inv, act);
+    }
+
+    // ================================================================
+    // SUDO (multi-step)
+    // ================================================================
+    public void openSudoPlayers(Player p) {
+        Inventory inv = base("Sudo: вибір гравця");
+        Map<Integer, String> act = new HashMap<>();
+
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        header(inv, act, Material.COMMAND_BLOCK, "&4&lSudo",
+                "&7Крок 1: оберіть гравця",
+                "&7Онлайн: &f" + online.size());
+
+        int[] slots = {
+                10, 11, 12, 13, 14, 15, 16,
+                19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30, 31, 32, 33, 34
+        };
+
+        int index = 0;
+        for (Player target : online) {
+            if (index >= slots.length) break;
+            addHead(inv, act, slots[index], target, "sudoplayer:" + target.getName());
+            index++;
+        }
+        if (online.isEmpty()) {
+            item(inv, act, 22, Material.COBWEB, "&7Порожньо", "info:Немає гравців онлайн");
+        }
+
+        footer(p, inv, act, "main");
+        show(p, "sudo_players", inv, act);
+    }
+
+    public void openSudoCommands(Player p, String targetName) {
+        String safeName = targetName == null ? "?" : targetName.replaceAll("[^A-Za-z0-9_.]", "");
+        if (safeName.isEmpty()) safeName = "?";
+
+        Inventory inv = base("Sudo: " + safeName);
+        Map<Integer, String> act = new HashMap<>();
+        header(inv, act, Material.COMMAND_BLOCK, "&4&lSudo: " + safeName,
+                "&7Крок 2: оберіть команду",
+                "&7Виконується від імені " + safeName);
+
+        String[][] cmds = {
+                {"kick", "Кік", "IRON_AXE", "red"},
+                {"mute", "Мут", "PAPER", "yellow"},
+                {"freeze", "Заморозити", "ICE", "aqua"},
+                {"unfreeze", "Розморозити", "PACKED_ICE", "aqua"},
+                {"heal", "Хіл", "APPLE", "green"},
+                {"feed", "Фід", "COOKED_BEEF", "green"},
+                {"gm 0", "Виживання", "GRASS_BLOCK", "green"},
+                {"gm 1", "Творчий", "DIAMOND_PICKAXE", "red"},
+                {"clearchat", "Очистити чат", "LAVA_BUCKET", "yellow"},
+        };
+
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20};
+        int index = 0;
+        for (String[] c : cmds) {
+            if (index >= slots.length) break;
+            Material mat;
+            try { mat = Material.valueOf(c[2]); } catch (Exception e) { mat = Material.COMMAND_BLOCK; }
+            item(inv, act, slots[index], mat, "&e&l" + c[1], "sudocmd:" + safeName + ":" + c[0],
+                    "&7/sudo " + safeName + " " + c[0]);
+            index++;
+        }
+
+        item(inv, act, 28, Material.NAME_TAG, "&e&lСвоя команда",
+                "info:/sudo " + safeName + " <команда>",
+                "&7Введіть в чаті вручну");
+        item(inv, act, 45, Material.ARROW, "&7&lНазад", "open:sudo_players",
+                "&7До вибору гравця");
+        item(inv, act, 49, Material.BARRIER, "&c&lЗакрити", "close", "&7Закрити меню");
+
+        show(p, "sudo_commands", inv, act);
     }
 
     // ================================================================
