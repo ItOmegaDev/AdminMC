@@ -79,20 +79,14 @@ public class RoleCommand implements CommandExecutor, TabCompleter {
         String prefix = args[0].toLowerCase();
         for (Player p : Bukkit.getOnlinePlayers()) {
             String role = plugin.getRoleManager().getRole(p);
-            boolean match = switch (action) {
-                case "staff", "owner" -> !"owner".equals(role) && !"staff".equals(role) == ("staff".equals(action) ? false : true);
-                // staff: show non-staff; owner: show non-owners
+            boolean show = switch (action) {
+                case "staff" -> !"staff".equals(role) && !"owner".equals(role);
+                case "owner" -> !"owner".equals(role);
                 case "unstaff" -> "staff".equals(role);
                 case "unowner" -> "owner".equals(role);
                 default -> true;
             };
-            // simplify: for grant commands show players who don't already have that role
-            if (action.equals("staff") && "staff".equals(role)) match = false;
-            if (action.equals("staff") && "owner".equals(role)) match = false;
-            if (action.equals("owner") && "owner".equals(role)) match = false;
-            if (action.equals("unstaff") && !"staff".equals(role)) match = false;
-            if (action.equals("unowner") && !"owner".equals(role)) match = false;
-            if (!match) continue;
+            if (!show) continue;
             if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
         }
         return out;

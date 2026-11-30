@@ -6,7 +6,7 @@
 
     <groupId>net.omegasmp</groupId>
     <artifactId>survival-admin</artifactId>
-    <version>3.1.2</version>
+    <version>3.1.3</version>
     <packaging>jar</packaging>
 
     <name>AdminMC</name>
