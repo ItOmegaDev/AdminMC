@@ -120,7 +120,7 @@ public final class AdminMC extends JavaPlugin {
             if (vanishManager != null) vanishManager.tick();
         }, 40L, 40L);
 
-        getLogger().info("AdminMC v3.0.0 enabled - Made by Omega (@ItOmega)");
+        getLogger().info("AdminMC v3.1.0 enabled - Made by Omega (@ItOmega)");
     }
 
     @Override

@@ -15,24 +15,25 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Anti-cheat helper for AdminMC.
  *
- * Provides:
- *  - Behavior-based checks (gamemode, OP, permissions, ping, vanish, fly, speed, suspicious items, client brand).
- *  - Sign-based mod detection (like CheckHacks): opens a temporary sign editor with detection keys,
- *    waits for the player to submit, and compares the submitted lines to the keys sent.
+ * Two detection layers:
+ *  1. Fast layer - plugin channel registration (Fabric/Forge/mod channels) and client brand.
+ *     Runs on join and on /check, no player interaction needed.
+ *  2. Deep layer - sign translation keys (CheckHacks-style). Opens a sign editor and
+ *     compares submitted lines to keys sent. Slower but catches client-only mods.
  *
- * Mod detection is best-effort and requires the player to interact with the sign editor.
+ * Everything here is observational: findings are logged and broadcast to staff.
+ * No auto-bans, to avoid false positives.
  */
 public class AntiCheatManager {
 
     private final AdminMC plugin;
 
-    // UUID -> active check session
     private final Map<UUID, CheckSession> sessions = new ConcurrentHashMap<>();
+    // UUID -> channels registered by that player's client
+    private final Map<UUID, Set<String>> channels = new ConcurrentHashMap<>();
 
-    // Default detection keys (translation/keybind keys registered by known mods).
-    // These can be overridden via config: anticheat.mods (list of "name:key").
-    private static final List<String[]> DEFAULT_MODS = Arrays.asList(
-            // --- Cheat clients ---
+    // Detection keys: "Display Name:key"
+    private static final List<String[]> DEFAULT_MOD_KEYS = Arrays.asList(
             new String[]{"Meteor Client", "key.meteor-client.open-gui"},
             new String[]{"LiquidBounce", "liquidbounce.module.killaura.name"},
             new String[]{"Wurst Client", "key.wurst.zoom"},
@@ -54,24 +55,18 @@ public class AntiCheatManager {
             new String[]{"Lumina", "key.lumina.open_click_gui"},
             new String[]{"Glazed", "addon.glazed.name"},
             new String[]{"Trouser Streak", "addon.trouser-streak.name"},
-            new String[]{"Trouser Streak (NewChunks)", "module.trouser-streak.NewerNewChunks.description"},
-            new String[]{"Trouser Streak (AnHero)", "module.trouser-streak.AnHero.description"},
-            // --- Freecam / exploration ---
             new String[]{"Freecam", "key.freecam.toggle"},
             new String[]{"World Downloader", "key.wdl.startStop"},
             new String[]{"Simple World Downloader", "swd.screen.config.title"},
-            // --- XRay variants ---
             new String[]{"XRay (Fabric)", "xray.config.toggle"},
             new String[]{"XRay Ultimate", "xrayultimate.key.toggle"},
             new String[]{"CaveFinder", "cavefinder.key.toggle"},
-            // --- ESP / visual ---
             new String[]{"ChestESP", "key.chestesp.toggle"},
             new String[]{"Fullbright", "fullbright.key.toggle"},
             new String[]{"Nametag", "nametag.key.toggle"},
             new String[]{"Tracers", "tracers.key.toggle"},
             new String[]{"Radar", "radar.key.toggle"},
             new String[]{"PlayerESP", "playeresp.key.toggle"},
-            // --- Combat ---
             new String[]{"KillAura (Fabric)", "key.killaura"},
             new String[]{"CrystalAura", "crystalaura.key.toggle"},
             new String[]{"Surround", "surround.key.toggle"},
@@ -84,7 +79,6 @@ public class AntiCheatManager {
             new String[]{"AntiKnockback", "antiknockback.key.toggle"},
             new String[]{"NoFall", "nofall.key.toggle"},
             new String[]{"Jesus (WaterWalk)", "jesus.key.toggle"},
-            // --- Movement ---
             new String[]{"Fly", "fly.key.toggle"},
             new String[]{"Speed", "speed.key.toggle"},
             new String[]{"Scaffold", "scaffold.key.toggle"},
@@ -92,7 +86,6 @@ public class AntiCheatManager {
             new String[]{"FastPlace", "fastplace.key.toggle"},
             new String[]{"FastBreak", "fastbreak.key.toggle"},
             new String[]{"Nuker", "nuker.key.toggle"},
-            // --- Automation ---
             new String[]{"AutoFish", "key.autofish.open_gui"},
             new String[]{"AutoClicker (Fabric)", "autoclicker-fabric.hud.holding"},
             new String[]{"Auto Clicker", "key.auto-clicker_.toggle"},
@@ -101,69 +94,31 @@ public class AntiCheatManager {
             new String[]{"AutoWeapon", "autoweapon.key.toggle"},
             new String[]{"AntiAFK", "key.antiafk.toggle"},
             new String[]{"AutoTotem", "autototem.key.toggle"},
-            // --- Ui Utils / misc ---
             new String[]{"Ui Utils", "key.ui-utils.restore_screen"},
             new String[]{"SeedCrackerX", "cracker.already"},
-            // --- Litematica / scroller (often restricted) ---
             new String[]{"Litematica", "litematica.hotkey.name.openmainmenuscreen"},
             new String[]{"Item Scroller", "itemscroller.hotkey.name.openconfigscreen"},
-            // --- Minimaps ---
             new String[]{"Xaero's Minimap", "gui.xaero_minimap"},
             new String[]{"JourneyMap", "journeymap.key.toggle"},
-            // --- Automation bots ---
             new String[]{"Baritone", "baritone.setting.allowBreak"},
             new String[]{"AutoWalk", "autowalk.key.toggle"},
-            // --- Misc cheat mods ---
-            new String[]{"Lumina", "key.lumina.open_click_gui"},
             new String[]{"CheatUtils", "cheatutils.key.toggle"},
             new String[]{"Inertia", "inertia.key.toggle"},
             new String[]{"Ares", "ares.key.toggle"},
-            new String[]{"Azura", "azura.key.toggle"},
-            new String[]{"Aristois (alt)", "aristois.key.toggle"},
             new String[]{"Sigma", "sigma.key.toggle"},
             new String[]{"Novoline", "novoline.key.toggle"},
-            new String[]{"Astolfo", "astolfo.key.toggle"},
             new String[]{"Wolfram", "wolfram.key.toggle"},
             new String[]{"Jigsaw", "jigsaw.key.toggle"},
             new String[]{"Rise", "rise.key.toggle"},
             new String[]{"Zephyr", "zephyr.key.toggle"},
-            new String[]{"Doomsday", "doomsday.key.toggle"},
-            new String[]{"Dortware", "dortware.key.toggle"},
-            new String[]{"Nodus", "nodus.key.toggle"},
-            new String[]{"Huzuni", "huzuni.key.toggle"},
-            new String[]{"Nodus (alt)", "nodus.toggle"},
-            new String[]{"Xulu", "xulu.key.toggle"},
-            new String[]{"Xanax", "xanax.key.toggle"},
-            new String[]{"FDPClient", "fdpclient.key.toggle"},
-            new String[]{"LiquidBounce (alt)", "liquidbounce.key.toggle"},
-            new String[]{"CrossSine", "crosssine.key.toggle"},
-            new String[]{"Intent", "intent.key.toggle"},
-            new String[]{"Konas (alt)", "konas.key.toggle"},
-            new String[]{"Snow", "snow.key.toggle"},
-            new String[]{"Catalyst", "catalyst.key.toggle"},
-            new String[]{"Modulus", "modulus.key.toggle"},
-            new String[]{"Spicy", "spicy.key.toggle"},
-            new String[]{"WeepCraft", "weepcraft.key.toggle"},
-            new String[]{"Rise (alt)", "rise.toggle"},
             new String[]{"Tenacity", "tenacity.key.toggle"},
             new String[]{"Exhibition", "exhibition.key.toggle"},
-            new String[]{"Vex (client)", "vex.key.toggle"},
-            new String[]{"Abyss", "abyss.key.toggle"},
-            new String[]{"Aqua", "aqua.key.toggle"},
-            new String[]{"Pulsive", "pulsive.key.toggle"},
-            new String[]{"Lynx", "lynx.key.toggle"},
-            new String[]{"Vulcan (client)", "vulcan.key.toggle"},
-            new String[]{"Aurora", "aurora.key.toggle"},
-            new String[]{"Zeta", "zeta.key.toggle"},
-            new String[]{"Infinity", "infinity.key.toggle"},
-            new String[]{"Null (client)", "null.key.toggle"},
-            new String[]{"Oyvey", "oyvey.key.toggle"},
-            new String[]{"Cream", "cream.key.toggle"},
-            new String[]{"Zori", "zori.key.toggle"},
-            new String[]{"Drip", "drip.key.toggle"},
-            new String[]{"Wurst (alt)", "wurst.toggle"},
+            new String[]{"LiquidBounce (alt)", "liquidbounce.key.toggle"},
+            new String[]{"FDPClient", "fdpclient.key.toggle"},
+            new String[]{"CrossSine", "crosssine.key.toggle"},
             new String[]{"Meteor (alt)", "meteor.toggle"}
     );
+    private static final List<String[]> DEFAULT_MODS = new ArrayList<>(DEFAULT_MOD_KEYS);
 
     public AntiCheatManager(AdminMC plugin) {
         this.plugin = plugin;
@@ -173,9 +128,63 @@ public class AntiCheatManager {
         return sessions.containsKey(uuid);
     }
 
+    // ---- channel tracking (fast layer) ----
+
+    public void onChannelRegister(Player player, String... registered) {
+        if (player == null || registered == null) return;
+        Set<String> set = channels.computeIfAbsent(player.getUniqueId(), k -> ConcurrentHashMap.newKeySet());
+        for (String c : registered) {
+            if (c != null && !c.isBlank()) set.add(c.toLowerCase(Locale.ROOT));
+        }
+    }
+
+    public Set<String> getChannels(UUID uuid) {
+        Set<String> s = channels.get(uuid);
+        return s == null ? Set.of() : new HashSet<>(s);
+    }
+
+    public void forget(UUID uuid) {
+        channels.remove(uuid);
+    }
+
     /**
-     * Start a full check for target, initiated by checker (may be null for auto/console).
+     * Fast mod detection from registered plugin channels.
+     * Returns display names of matched mods (empty list = clean).
      */
+    public List<String> channelFindings(Player target) {
+        List<String> out = new ArrayList<>();
+        Set<String> registered = getChannels(target.getUniqueId());
+        if (registered.isEmpty()) return out;
+
+        List<String> forbidden = plugin.getConfigManager().getList("anticheat.forbidden-channels");
+        if (forbidden == null || forbidden.isEmpty()) {
+            forbidden = defaultForbiddenChannels();
+        }
+        for (String ch : registered) {
+            for (String kw : forbidden) {
+                if (kw == null || kw.isBlank()) continue;
+                String k = kw.trim().toLowerCase(Locale.ROOT);
+                if (k.contains(":")) {
+                    if (ch.equals(k)) out.add(kw.trim());
+                } else {
+                    if (ch.equals(k) || ch.startsWith(k + ":")) out.add(kw.trim());
+                }
+            }
+        }
+        // de-dupe
+        return new ArrayList<>(new LinkedHashSet<>(out));
+    }
+
+    private List<String> defaultForbiddenChannels() {
+        return Arrays.asList(
+                "fabric", "forge", "xaeroworldmap", "xaerominimap", "worldinfo",
+                "tweakeroo", "creativecore", "minimapsync", "servux:tweaks",
+                "servux:structures", "axiom", "freecam", "flashback", "voxelmap", "replay"
+        );
+    }
+
+    // ---- checks ----
+
     public void startCheck(Player target, Player checker) {
         if (target == null || !target.isOnline()) return;
         if (sessions.containsKey(target.getUniqueId())) {
@@ -192,10 +201,16 @@ public class AntiCheatManager {
             checker.sendMessage(plugin.getConfigManager().msg("check-started").replace("{player}", target.getName()));
         }
 
-        // Behavior checks first (sync, on main thread)
         Bukkit.getScheduler().runTask(plugin, () -> {
             session.behaviorFindings.addAll(runBehaviorChecks(target));
-            // Then sign-based mod detection
+            session.behaviorFindings.addAll(channelFindings(target));
+
+            boolean fastMode = plugin.getConfigManager().getBool("anticheat.sign-check.fast-mode", false);
+            boolean channelsFlagged = !channelFindings(target).isEmpty();
+            if (fastMode || (channelsFlagged && plugin.getConfigManager().getBool("anticheat.sign-check.skip-if-flagged", true))) {
+                finish(session);
+                return;
+            }
             if (plugin.getConfigManager().getBool("anticheat.sign-check.enabled", true)) {
                 runSignBatches(session);
             } else {
@@ -204,17 +219,13 @@ public class AntiCheatManager {
         });
     }
 
-    /**
-     * Auto-check on join (behavior only by default to avoid sign popups).
-     */
     public void autoCheck(Player target) {
         if (target == null || !target.isOnline()) return;
         if (!plugin.getConfigManager().getBool("anticheat.auto-check-on-join.enabled", false)) return;
-
-        // Skip staff/owners
         if (plugin.getRoleManager().isStaff(target)) return;
 
         List<String> findings = runBehaviorChecks(target);
+        findings.addAll(channelFindings(target));
         if (!findings.isEmpty()) {
             String msg = "Auto-check [" + target.getName() + "]: " + String.join("; ", findings);
             plugin.getLogger().warning(msg);
@@ -227,10 +238,21 @@ public class AntiCheatManager {
             }
         }
 
-        if (plugin.getConfigManager().getBool("anticheat.auto-check-on-join.sign-check", false)) {
-            // Run sign mod check silently-ish (still pops signs)
-            startCheck(target, null);
-        }
+        // delayed channel re-scan (clients register channels slightly after join)
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!target.isOnline()) return;
+            List<String> extra = channelFindings(target);
+            if (extra.isEmpty()) return;
+            // only alert if new
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (plugin.getRoleManager().isStaff(p)) {
+                    p.sendMessage(plugin.getConfigManager().msgRaw("check-auto-alert")
+                            .replace("{player}", target.getName())
+                            .replace("{findings}", String.join(", ", extra)));
+                }
+            }
+            plugin.getLogger().warning("Auto-check (channels) [" + target.getName() + "]: " + String.join("; ", extra));
+        }, plugin.getConfigManager().getInt("anticheat.channel-check.delay-ticks", 60));
     }
 
     private List<String[]> loadMods() {
@@ -241,7 +263,6 @@ public class AntiCheatManager {
             return mods;
         }
         for (String entry : raw) {
-            // format: "Display Name:key"
             int idx = entry.indexOf(':');
             if (idx > 0 && idx < entry.length() - 1) {
                 mods.add(new String[]{entry.substring(0, idx).trim(), entry.substring(idx + 1).trim()});
@@ -253,41 +274,33 @@ public class AntiCheatManager {
 
     private List<String> runBehaviorChecks(Player target) {
         List<String> findings = new ArrayList<>();
-        // Gamemode
+        // gamemode
         switch (target.getGameMode()) {
             case CREATIVE -> findings.add("Creative mode");
             case SPECTATOR -> findings.add("Spectator mode");
             default -> { }
         }
-        // OP
         if (target.isOp()) findings.add("OP status");
-        // Dangerous permissions (best-effort via effective permissions)
         try {
             if (target.hasPermission("bukkit.command.op") || target.hasPermission("*")
                     || target.hasPermission("minecraft.command.op")) {
                 findings.add("Dangerous permission (op/*)");
             }
         } catch (Exception ignored) { }
-        // Vanish
         if (target.hasMetadata("survivaladmin_vanished")) findings.add("Vanished");
-        // Fly
         if (target.getAllowFlight() && target.getGameMode() == org.bukkit.GameMode.SURVIVAL) {
             findings.add("Flight enabled in survival");
         }
-        // Walk speed
         if (target.getWalkSpeed() > 0.4f) findings.add("High walk speed (" + target.getWalkSpeed() + ")");
-        // Ping
         int ping = target.getPing();
         if (ping > 500) findings.add("High ping (" + ping + "ms)");
-        // Client brand
         String brand = target.getClientBrandName();
         if (brand != null) {
-            String lb = brand.toLowerCase();
+            String lb = brand.toLowerCase(Locale.ROOT);
             if (lb.contains("fabric") || lb.contains("forge") || lb.contains("quilt")) {
                 findings.add("Modded client brand: " + brand);
             }
         }
-        // Suspicious items in survival inventory
         if (target.getGameMode() == org.bukkit.GameMode.SURVIVAL) {
             for (org.bukkit.inventory.ItemStack it : target.getInventory().getContents()) {
                 if (it == null) continue;
@@ -303,8 +316,9 @@ public class AntiCheatManager {
         return findings;
     }
 
+    // ---- sign-based deep check (unchanged logic, tightened timings) ----
+
     private void runSignBatches(CheckSession session) {
-        // Group mods into batches of 4 (sign lines)
         List<List<String[]>> batches = new ArrayList<>();
         List<String[]> cur = new ArrayList<>();
         for (String[] m : session.mods) {
@@ -333,21 +347,17 @@ public class AntiCheatManager {
             return;
         }
 
-        // Find a safe spot for the sign
         Location spot = findSignSpot(target);
         if (spot == null) {
-            // Skip sign detection
             session.batchIndex = session.batches.size();
             finish(session);
             return;
         }
 
-        // Save original block
         Block block = spot.getBlock();
         Material original = block.getType();
         org.bukkit.block.data.BlockData originalData = block.getBlockData().clone();
 
-        // Set sign block
         block.setType(Material.OAK_SIGN);
         if (!(block.getState() instanceof Sign sign)) {
             block.setType(original);
@@ -357,7 +367,6 @@ public class AntiCheatManager {
             return;
         }
 
-        // Prepare lines = keys
         String[] keys = new String[4];
         Arrays.fill(keys, "");
         for (int i = 0; i < batch.size(); i++) keys[i] = batch.get(i)[1];
@@ -367,7 +376,6 @@ public class AntiCheatManager {
         sign.setLine(3, keys[3]);
         sign.update();
 
-        // Record sent keys for this batch
         session.sentKeys = keys;
         session.currentBatchMods = batch;
         session.spot = spot;
@@ -375,7 +383,6 @@ public class AntiCheatManager {
         session.originalData = originalData;
         session.waiting = true;
 
-        // Open sign editor
         try {
             target.openSign(sign);
         } catch (Exception e) {
@@ -387,12 +394,10 @@ public class AntiCheatManager {
             return;
         }
 
-        // Timeout
-        int timeoutTicks = plugin.getConfigManager().getInt("anticheat.sign-check.timeout-ticks", 200);
+        int timeoutTicks = plugin.getConfigManager().getInt("anticheat.sign-check.timeout-ticks", 100);
         session.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (session.waiting) {
                 session.waiting = false;
-                // Treat as no response (skip)
                 restoreBlock(session);
                 session.batchIndex++;
                 openNextBatch(session);
@@ -400,10 +405,6 @@ public class AntiCheatManager {
         }, timeoutTicks);
     }
 
-    /**
-     * Called by event listener when a SignChangeEvent occurs.
-     * Returns true if handled.
-     */
     public boolean handleSignChange(SignChangeEvent event) {
         Player player = event.getPlayer();
         CheckSession session = sessions.get(player.getUniqueId());
@@ -417,25 +418,21 @@ public class AntiCheatManager {
         }
 
         String[] submitted = event.getLines();
-        // Cancel the change so the sign doesn't actually update
         event.setCancelled(true);
 
-        // Compare
         String[] sent = session.sentKeys;
         List<String[]> batch = session.currentBatchMods;
         for (int i = 0; i < batch.size(); i++) {
             String sentKey = (sent[i] == null) ? "" : sent[i].trim();
             String got = (submitted != null && i < submitted.length && submitted[i] != null) ? submitted[i].trim() : "";
             if (!got.isEmpty() && !got.equalsIgnoreCase(sentKey)) {
-                // Mod likely replaced the key
                 session.modFindings.add(batch.get(i)[0] + " -> " + got);
             }
         }
 
         restoreBlock(session);
         session.batchIndex++;
-        // Small delay before next batch to avoid spam
-        int delay = plugin.getConfigManager().getInt("anticheat.sign-check.between-batches-ticks", 20);
+        int delay = plugin.getConfigManager().getInt("anticheat.sign-check.between-batches-ticks", 10);
         Bukkit.getScheduler().runTaskLater(plugin, () -> openNextBatch(session), delay);
         return true;
     }
@@ -457,7 +454,6 @@ public class AntiCheatManager {
         Location base = target.getLocation().clone();
         org.bukkit.World w = base.getWorld();
         if (w == null) return null;
-        // Search a small area around player for an air block with solid below
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 for (int dy = -1; dy <= 1; dy++) {
@@ -488,14 +484,6 @@ public class AntiCheatManager {
         all.addAll(session.behaviorFindings);
         all.addAll(session.modFindings);
 
-        StringBuilder report = new StringBuilder();
-        report.append("Check result for ").append(target.getName()).append(": ");
-        if (all.isEmpty()) {
-            report.append("CLEAN");
-        } else {
-            report.append("FLAGS (").append(all.size()).append("): ").append(String.join("; ", all));
-        }
-
         String msg = plugin.getConfigManager().msgRaw("check-result")
                 .replace("{player}", target.getName())
                 .replace("{result}", all.isEmpty() ? "CLEAN" : "FLAGGED")
@@ -508,7 +496,6 @@ public class AntiCheatManager {
             plugin.getLogger().info(msg);
         }
 
-        // Broadcast to staff if flagged
         if (!all.isEmpty()) {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.equals(checker)) continue;
@@ -518,11 +505,12 @@ public class AntiCheatManager {
                             .replace("{findings}", String.join(", ", all)));
                 }
             }
-            plugin.getLogger().warning("CheckHacks-like check flagged " + target.getName() + ": " + String.join("; ", all));
+            plugin.getLogger().warning("Check flagged " + target.getName() + ": " + String.join("; ", all));
         }
     }
 
     // ---- inner session ----
+
     private static class CheckSession {
         final Player target;
         final Player checker;

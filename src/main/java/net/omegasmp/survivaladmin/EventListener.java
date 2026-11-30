@@ -13,6 +13,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -65,8 +66,15 @@ public class EventListener implements Listener {
     }
 
     @EventHandler
+    public void onChannelRegister(PlayerRegisterChannelEvent event) {
+        if (event.getPlayer() == null) return;
+        plugin.getAntiCheatManager().onChannelRegister(event.getPlayer(), event.getChannel());
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        plugin.getAntiCheatManager().forget(player.getUniqueId());
         plugin.getWorldEventManager().onQuit(player);
         if (plugin.getVanishManager().isVanished(player)) {
             event.setQuitMessage(null);
