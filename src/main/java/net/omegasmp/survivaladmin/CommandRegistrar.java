@@ -21,9 +21,8 @@ public class CommandRegistrar {
         register("owner", new RoleCommand(plugin, "owner"));
         register("unowner", new RoleCommand(plugin, "unowner"));
 
-        // Admin panel
-        register("admin", new AdminCommand(plugin));
-        register("help", new AdminCommand(plugin));
+        // Help command
+        register("help", new HelpCommand(plugin));
 
         // Anti-cheat check command
         register("check", new CheckCommand(plugin));
@@ -31,19 +30,13 @@ public class CommandRegistrar {
         // Vanilla /list replacement that hides vanished players
         register("list", new ListCommand(plugin));
 
-        // World events + quests
-        register("event", new EventCommand(plugin));
-        register("events", new EventCommand(plugin));
-        register("quests", new QuestsCommand(plugin));
-        register("quest", new QuestsCommand(plugin));
-
         // Sudo command (owner-level)
         register("sudo", new SudoCommand(plugin));
 
         // Admin commands (staff+)
         String[] adminCommands = {"gm", "gamemode", "time", "weather", "invsee", "inv", "endersee",
                 "getoff", "invis", "vanish", "kick", "mute", "tempmute", "unmute", "freeze", "unfreeze",
-                "clearchat", "cc", "broadcast", "bc", "warn", "clearentities", "tps", "announce"};
+                "clearchat", "cc", "warn", "clearentities", "tps"};
         for (String cmd : adminCommands) {
             org.bukkit.command.PluginCommand pc = plugin.getCommand(cmd);
             if (pc != null) {

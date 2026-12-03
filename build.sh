@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
-VERSION="3.1.3"
+VERSION="3.1.6"
 JAR_NAME="AdminMC-${VERSION}.jar"
 BASE="$(pwd)"
 

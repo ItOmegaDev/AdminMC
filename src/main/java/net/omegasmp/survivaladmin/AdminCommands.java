@@ -35,7 +35,6 @@ public class AdminCommands implements CommandExecutor, org.bukkit.command.TabCom
         String cmd = command.getName().toLowerCase();
 
         switch (cmd) {
-            case "tp" -> doTp(player, args);
             case "gm", "gamemode" -> doGamemode(player, args);
             case "time" -> doTime(player, args);
             case "weather" -> doWeather(player, args);
@@ -49,33 +48,12 @@ public class AdminCommands implements CommandExecutor, org.bukkit.command.TabCom
             case "freeze" -> doFreeze(player, args);
             case "unfreeze" -> doUnfreeze(player, args);
             case "clearchat", "cc" -> doClearChat(player);
-            case "broadcast", "bc" -> doBroadcast(player, args);
             case "warn" -> doWarn(player, args);
             case "clearentities" -> doClearEntities(player, args);
             case "tps" -> doTps(player);
-            case "announce" -> doAnnounce(player, args);
         }
 
         return true;
-    }
-
-    // ---- tp ----
-    private void doTp(Player player, String[] args) {
-        if (!plugin.getRoleManager().hasPermission(player, "survivaladmin.tp")) {
-            player.sendMessage(plugin.getConfigManager().msg("no-permission"));
-            return;
-        }
-        if (args.length < 1) {
-            player.sendMessage(plugin.getConfigManager().msg("usage-tp"));
-            return;
-        }
-        Player target = Bukkit.getPlayer(args[0]);
-        if (target == null) {
-            player.sendMessage(plugin.getConfigManager().msg("player-not-found").replace("{player}", args[0]));
-            return;
-        }
-        player.teleport(target);
-        player.sendMessage(plugin.getConfigManager().msg("teleported").replace("{player}", target.getName()));
     }
 
     // ---- gamemode ----
@@ -399,26 +377,6 @@ public class AdminCommands implements CommandExecutor, org.bukkit.command.TabCom
         plugin.getConfigManager().broadcastStaffRaw(plugin.getConfigManager().msg("clearchat-done").replace("{admin}", player.getName()));
     }
 
-    // ---- broadcast ----
-    private void doBroadcast(Player player, String[] args) {
-        if (!plugin.getRoleManager().hasPermission(player, "survivaladmin.broadcast")) {
-            player.sendMessage(plugin.getConfigManager().msg("no-permission"));
-            return;
-        }
-        if (args.length < 1) {
-            player.sendMessage(plugin.getConfigManager().msg("usage-broadcast"));
-            return;
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < args.length; i++) {
-            if (i > 0) sb.append(" ");
-            sb.append(args[i]);
-        }
-        String msg = sb.toString().replace("&", "§");
-        String prefix = plugin.getConfigManager().get("moderation.broadcast.prefix", "&6[Broadcast] ");
-        plugin.getConfigManager().broadcastStaffRaw(prefix.replace("&", "§") + msg);
-    }
-
     // ---- warn ----
     private void doWarn(Player player, String[] args) {
         if (!plugin.getRoleManager().hasPermission(player, "survivaladmin.warn")) {
@@ -509,16 +467,6 @@ public class AdminCommands implements CommandExecutor, org.bukkit.command.TabCom
         long memUsed = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1024 / 1024;
         long memMax = Runtime.getRuntime().maxMemory() / 1024 / 1024;
         player.sendMessage("§6TPS: §f" + String.format("%.2f", tps) + " §7| §6Mem: §f" + memUsed + "MB / " + memMax + "MB");
-    }
-
-    // ---- announce ----
-    private void doAnnounce(Player player, String[] args) {
-        if (!plugin.getRoleManager().hasPermission(player, "survivaladmin.broadcast")) {
-            player.sendMessage(plugin.getConfigManager().msg("no-permission"));
-            return;
-        }
-        plugin.getAnnouncementManager().broadcastNow();
-        player.sendMessage(plugin.getConfigManager().msg("announce-done"));
     }
 
     // ---- helpers ----

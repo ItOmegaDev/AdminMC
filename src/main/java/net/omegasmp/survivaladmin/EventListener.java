@@ -36,7 +36,6 @@ public class EventListener implements Listener {
         plugin.getRoleManager().migrateOnJoin(player);
         // Hide already vanished players from the newcomer.
         plugin.getVanishManager().applyTo(player);
-        plugin.getWorldEventManager().onJoin(player);
         String role = plugin.getRoleManager().getRole(player);
         if (plugin.getVanishManager().isVanished(player)) {
             event.setJoinMessage(null);
@@ -75,7 +74,6 @@ public class EventListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         plugin.getAntiCheatManager().forget(player.getUniqueId());
-        plugin.getWorldEventManager().onQuit(player);
         if (plugin.getVanishManager().isVanished(player)) {
             event.setQuitMessage(null);
             plugin.getVanishManager().forget(player);
@@ -94,7 +92,6 @@ public class EventListener implements Listener {
         }
         Player killer = player.getKiller();
         if (killer != null) {
-            plugin.getQuestManager().addProgress(killer, "kill", event.getEntity().getType().name(), 1);
             event.setDeathMessage(null);
             plugin.getConfigManager().broadcastStaff("kill", "{player}", player.getName(), "{killer}", killer.getName());
         } else {
@@ -128,14 +125,11 @@ public class EventListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         if (event.isCancelled()) return;
-        plugin.getQuestManager().addProgress(event.getPlayer(), "mine", event.getBlock().getType().name(), 1);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
-        int amount = event.getItem().getItemStack().getAmount();
-        plugin.getQuestManager().addProgress(player, "collect", event.getItem().getItemStack().getType().name(), amount);
     }
 
     @EventHandler

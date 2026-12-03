@@ -1,5 +1,5 @@
 name: AdminMC
-version: 3.1.3
+version: 3.1.6
 main: net.omegasmp.survivaladmin.AdminMC
 api-version: '1.21'
 author: Omega
@@ -23,10 +23,6 @@ commands:
     description: Remove owner role
     usage: /unowner <player>
     permission: survivaladmin.owner
-  admin:
-    description: Admin panel
-    usage: /admin
-    permission: survivaladmin.staff
   help:
     description: AdminMC help
     usage: /help
@@ -99,14 +95,6 @@ commands:
     description: Clear chat (alias)
     usage: /cc
     permission: survivaladmin.staff
-  broadcast:
-    description: Broadcast a message
-    usage: /broadcast <msg>
-    permission: survivaladmin.staff
-  bc:
-    description: Broadcast a message (alias)
-    usage: /bc <msg>
-    permission: survivaladmin.staff
   warn:
     description: Warn a player
     usage: /warn <player> <reason>
@@ -131,30 +119,10 @@ commands:
     description: Show TPS and memory
     usage: /tps
     permission: survivaladmin.staff
-  announce:
-    description: Broadcast announcement now
-    usage: /announce
-    permission: survivaladmin.staff
   endersee:
     description: View player ender chest
     usage: /endersee <player>
     permission: survivaladmin.staff
-  event:
-    description: Manage world events (blood moon, world boss)
-    usage: /event <bloodmoon|boss> [start|stop]
-    permission: survivaladmin.staff
-  events:
-    description: Manage world events (alias)
-    usage: /events <bloodmoon|boss> [start|stop]
-    permission: survivaladmin.staff
-  quests:
-    description: View and claim quests
-    usage: /quests [list|claim <id>]
-    permission: survivaladmin.user
-  quest:
-    description: View and claim quests (alias)
-    usage: /quest [list|claim <id>]
-    permission: survivaladmin.user
 
 permissions:
   survivaladmin.owner:
@@ -185,9 +153,6 @@ permissions:
     description: Unmute players
     default: false
 
-  survivaladmin.tp:
-    description: Teleport to players
-    default: false
   survivaladmin.gamemode:
     description: Change gamemode
     default: false
@@ -209,9 +174,6 @@ permissions:
   survivaladmin.clearchat:
     description: Clear chat
     default: false
-  survivaladmin.broadcast:
-    description: Broadcast messages
-    default: false
   survivaladmin.warn:
     description: Warn players
     default: false
@@ -221,9 +183,3 @@ permissions:
   survivaladmin.sudo:
     description: Execute commands as other players
     default: false
-  survivaladmin.event:
-    description: Manage world events
-    default: false
-  survivaladmin.quests:
-    description: Use quests
-    default: true
